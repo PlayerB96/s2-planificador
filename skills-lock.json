@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "react-best-practices": {
+      "source": "vercel-react-kit.surge.sh",
+      "sourceType": "well-known",
+      "computedHash": "619819f945ebad998ab709f96dc65d8e1ac39ff211aaa948271b2c8ae7bec6c4"
+    }
+  }
+}
