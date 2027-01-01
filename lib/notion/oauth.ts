@@ -42,6 +42,7 @@ function toConnection(
     workspaceName: payload.workspace_name ?? previous?.workspaceName ?? null,
     workspaceIcon: payload.workspace_icon ?? previous?.workspaceIcon ?? null,
     selectedSource: previous?.selectedSource ?? null,
+    authType: "oauth",
   };
 }
 

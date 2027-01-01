@@ -17,9 +17,9 @@ export function PendingList({ items, selectedId, onSelect }: PendingListProps) {
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {items.map((item) => (
-        <li key={item.id}>
+        <li key={item.id} className="min-w-0">
           <PendingItem
             item={item}
             selected={item.id === selectedId}

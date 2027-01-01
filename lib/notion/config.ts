@@ -26,6 +26,13 @@ export async function getNotionAppCredentials(): Promise<NotionAppCredentials | 
   }
 
   const store = await readConnections();
+  if (!store.notionApp) return null;
+  if (
+    store.notionApp.clientSecret.startsWith("ntn_") ||
+    store.notionApp.clientSecret.startsWith("secret_")
+  ) {
+    return null;
+  }
   return store.notionApp;
 }
 

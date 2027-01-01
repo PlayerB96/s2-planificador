@@ -2,7 +2,11 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { AppNav } from "@/components/AppNav";
+import { GoogleCalendarAccountCard } from "@/components/GoogleCalendarAccountCard";
+import { JiraAccountCard } from "@/components/JiraAccountCard";
 import type {
+  GoogleCalendar,
+  JiraSpace,
   NotionProject,
   PublicConnectionsStatus,
 } from "@/types/connections";
@@ -10,10 +14,14 @@ import type {
 type AccountsAppProps = {
   initialStatus: PublicConnectionsStatus;
   initialProjects: NotionProject[];
-  notice: string | null;
+  initialSpaces: JiraSpace[];
+  initialCalendars: GoogleCalendar[];
+  notionNotice: string | null;
+  jiraNotice: string | null;
+  googleNotice: string | null;
 };
 
-function noticeText(notice: string | null): string | null {
+function notionNoticeText(notice: string | null): string | null {
   switch (notice) {
     case "conectado":
       return "La cuenta de Notion quedó vinculada. Elige el proyecto que quieres mostrar.";
@@ -22,7 +30,38 @@ function noticeText(notice: string | null): string | null {
     case "error":
       return "No se pudo vincular Notion. Revisa la configuración e inténtalo de nuevo.";
     case "falta-configuracion":
-      return "Primero guarda el Client ID y el Client Secret de tu conexión de Notion.";
+    case "token-interno":
+      return "Esa conexión de Notion usa un token de API, no un ID de cliente OAuth. Vincúlala con el token.";
+    default:
+      return null;
+  }
+}
+
+function jiraNoticeText(notice: string | null): string | null {
+  switch (notice) {
+    case "conectado":
+      return "La cuenta de Jira quedó vinculada. Elige el espacio cuyas actividades quieres mostrar.";
+    case "cancelado":
+      return "La vinculación con Jira se canceló.";
+    case "error":
+      return "No se pudo vincular Jira. Revisa la configuración e inténtalo de nuevo.";
+    case "falta-configuracion":
+      return "Guarda el Client ID y el Client Secret de Jira antes de vincular la cuenta.";
+    default:
+      return null;
+  }
+}
+
+function googleNoticeText(notice: string | null): string | null {
+  switch (notice) {
+    case "conectado":
+      return "La cuenta de Google Calendar quedó vinculada. Elige el calendario cuyas reuniones quieres mostrar.";
+    case "cancelado":
+      return "La vinculación con Google Calendar se canceló.";
+    case "error":
+      return "No se pudo vincular Google Calendar. Revisa la configuración e inténtalo de nuevo.";
+    case "falta-configuracion":
+      return "Guarda el Client ID y el Client Secret de Google antes de vincular la cuenta.";
     default:
       return null;
   }
@@ -31,16 +70,25 @@ function noticeText(notice: string | null): string | null {
 export function AccountsApp({
   initialStatus,
   initialProjects,
-  notice,
+  initialSpaces,
+  initialCalendars,
+  notionNotice,
+  jiraNotice,
+  googleNotice,
 }: AccountsAppProps) {
   const [status, setStatus] = useState(initialStatus);
   const [projects, setProjects] = useState<NotionProject[]>(initialProjects);
   const [selectedId, setSelectedId] = useState(
     initialStatus.notion.selectedSource?.id ?? "",
   );
+  const [token, setToken] = useState("");
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
-  const [message, setMessage] = useState<string | null>(noticeText(notice));
+  const [message, setMessage] = useState<string | null>(
+    notionNoticeText(notionNotice) ??
+      jiraNoticeText(jiraNotice) ??
+      googleNoticeText(googleNotice),
+  );
   const [error, setError] = useState<string | null>(null);
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -74,7 +122,44 @@ export function AccountsApp({
     }
   }
 
-  async function handleSaveCredentials(event: FormEvent<HTMLFormElement>) {
+  async function connectWithToken(nextToken?: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/connections/notion/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextToken ? { token: nextToken } : {}),
+      });
+      const payload = (await response.json()) as PublicConnectionsStatus & {
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "No se pudo vincular Notion.");
+      }
+      setStatus(payload);
+      setToken("");
+      setMessage(
+        "Notion quedó vinculado con el token de la API. Comparte el proyecto con la conexión y elígelo abajo.",
+      );
+      await loadProjects();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "No se pudo vincular Notion.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveToken(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await connectWithToken(token);
+  }
+
+  async function handleSaveOauth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError(null);
@@ -92,7 +177,14 @@ export function AccountsApp({
       }
       setStatus(payload);
       setClientSecret("");
-      setMessage("La conexión de Notion quedó lista. Ya puedes vincular la cuenta.");
+      if (payload.notion.connected) {
+        setMessage(
+          "Notion quedó vinculado con el token de la API. Comparte el proyecto con la conexión y elígelo abajo.",
+        );
+        await loadProjects();
+      } else {
+        setMessage("La conexión OAuth quedó lista. Ya puedes vincular la cuenta en el navegador.");
+      }
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -159,9 +251,31 @@ export function AccountsApp({
     }
   }
 
+  async function handleReset() {
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/connections/notion/reset", {
+        method: "POST",
+      });
+      const payload = (await response.json()) as PublicConnectionsStatus;
+      setStatus(payload);
+      setProjects([]);
+      setSelectedId("");
+      setToken("");
+      setClientId("");
+      setClientSecret("");
+      setMessage("Se borró la configuración de Notion.");
+    } catch {
+      setError("No se pudo borrar la configuración de Notion.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="min-h-full bg-stone-50">
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-10">
         <AppNav current="cuentas" />
         <header>
           <p className="text-sm font-medium uppercase tracking-wide text-stone-500">
@@ -186,18 +300,19 @@ export function AccountsApp({
           </p>
         ) : null}
 
-        <section className="grid gap-4 lg:grid-cols-3">
-          <article className="rounded-xl border border-stone-200 bg-white p-5 lg:col-span-2">
-            <div className="flex items-start justify-between gap-3">
+        <section className="grid gap-4">
+          <article className="rounded-xl border border-stone-200 bg-white p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-stone-900">Notion</h2>
                 <p className="mt-1 text-sm text-stone-600">
-                  Conecta tu cuenta desde el navegador y elige el proyecto general
-                  cuyas actividades quieres ver.
+                  Si creaste una conexión interna, usa el token de la API. El
+                  acceso desde el navegador solo funciona con una conexión OAuth
+                  pública.
                 </p>
               </div>
               <span
-                className={`rounded-full px-2 py-1 text-xs font-semibold ${
+                className={`w-fit shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${
                   status.notion.connected
                     ? "bg-emerald-100 text-emerald-800"
                     : "bg-stone-100 text-stone-700"
@@ -207,60 +322,95 @@ export function AccountsApp({
               </span>
             </div>
 
-            {!status.notion.configured ? (
-              <form className="mt-5 grid gap-3" onSubmit={handleSaveCredentials}>
-                <p className="text-sm text-stone-700">
-                  Crea una conexión OAuth en el portal de desarrolladores de
-                  Notion y pega aquí sus datos. Usa esta URI de redirección:
-                </p>
-                <code className="break-all rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">
-                  {status.notion.redirectUri}
-                </code>
-                <a
-                  href="https://app.notion.com/developers/connections"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-medium text-stone-900 underline"
-                >
-                  Abrir portal de conexiones de Notion
-                </a>
-                <label className="grid gap-1 text-sm text-stone-700">
-                  Client ID
-                  <input
-                    value={clientId}
-                    onChange={(event) => setClientId(event.target.value)}
-                    className="h-11 rounded-lg border border-stone-300 px-3"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className="grid gap-1 text-sm text-stone-700">
-                  Client Secret
-                  <input
-                    type="password"
-                    value={clientSecret}
-                    onChange={(event) => setClientSecret(event.target.value)}
-                    className="h-11 rounded-lg border border-stone-300 px-3"
-                    autoComplete="off"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-60"
-                >
-                  Guardar configuración
-                </button>
-              </form>
-            ) : null}
+            {!status.notion.connected ? (
+              <div className="mt-5 grid gap-5">
+                <form className="grid gap-3" onSubmit={handleSaveToken}>
+                  <p className="text-sm text-stone-700">
+                    Pega el token de la API de tu conexión interna. En Notion
+                    aparece como Internal Integration Secret o Installation
+                    access token, y suele empezar por ntn_.
+                  </p>
+                  <label className="grid gap-1 text-sm text-stone-700">
+                    Token de la API
+                    <input
+                      type="password"
+                      value={token}
+                      onChange={(event) => setToken(event.target.value)}
+                      className="h-11 rounded-lg border border-stone-300 px-3"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex h-11 items-center justify-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-60"
+                    >
+                      Vincular con token
+                    </button>
+                    {status.notion.hasInternalToken ? (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          void connectWithToken();
+                        }}
+                        className="inline-flex h-11 items-center justify-center rounded-lg border border-stone-300 px-4 text-sm font-medium text-stone-800 hover:border-stone-500 disabled:opacity-60"
+                      >
+                        Usar el token ya guardado
+                      </button>
+                    ) : null}
+                  </div>
+                </form>
 
-            {status.notion.configured && !status.notion.connected ? (
-              <div className="mt-5">
-                <a
-                  href="/api/auth/notion"
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700"
-                >
-                  Vincular cuenta de Notion
-                </a>
+                <details className="rounded-lg border border-stone-200 p-4">
+                  <summary className="cursor-pointer text-sm font-medium text-stone-800">
+                    Tengo una conexión OAuth pública
+                  </summary>
+                  <form className="mt-4 grid gap-3" onSubmit={handleSaveOauth}>
+                    <p className="text-sm text-stone-700">
+                      Usa el OAuth Client ID y el OAuth Client Secret. El token
+                      de la API no sirve para este flujo. Redirect URI:
+                    </p>
+                    <code className="break-all rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">
+                      {status.notion.redirectUri}
+                    </code>
+                    <label className="grid gap-1 text-sm text-stone-700">
+                      OAuth Client ID
+                      <input
+                        value={clientId}
+                        onChange={(event) => setClientId(event.target.value)}
+                        className="h-11 rounded-lg border border-stone-300 px-3"
+                        autoComplete="off"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-sm text-stone-700">
+                      OAuth Client Secret
+                      <input
+                        type="password"
+                        value={clientSecret}
+                        onChange={(event) => setClientSecret(event.target.value)}
+                        className="h-11 rounded-lg border border-stone-300 px-3"
+                        autoComplete="off"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex h-11 items-center justify-center rounded-lg border border-stone-300 px-4 text-sm font-medium text-stone-800 hover:border-stone-500 disabled:opacity-60"
+                    >
+                      Guardar OAuth
+                    </button>
+                    {status.notion.configured && !status.notion.hasInternalToken ? (
+                      <a
+                        href="/api/auth/notion"
+                        className="inline-flex h-11 items-center justify-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700"
+                      >
+                        Vincular cuenta de Notion
+                      </a>
+                    ) : null}
+                  </form>
+                </details>
               </div>
             ) : null}
 
@@ -285,6 +435,11 @@ export function AccountsApp({
                   </p>
                 )}
 
+                <div className="rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-700">
+                  En Notion, abre el proyecto, pulsa •••, entra en Conexiones y
+                  añade la conexión planificador. Después pulsa Ver proyectos.
+                </div>
+
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -303,6 +458,15 @@ export function AccountsApp({
                     className="inline-flex h-11 items-center justify-center rounded-lg border border-stone-300 px-4 text-sm font-medium text-stone-800 hover:border-stone-500"
                   >
                     Desvincular
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleReset();
+                    }}
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-stone-300 px-4 text-sm font-medium text-stone-800 hover:border-stone-500"
+                  >
+                    Cambiar configuración
                   </button>
                 </div>
 
@@ -346,44 +510,29 @@ export function AccountsApp({
 
                 {!loadingProjects && projects.length === 0 ? (
                   <p className="text-sm text-stone-600">
-                    Pulsa Ver proyectos. Si la lista sale vacía, comparte las
-                    bases de datos con la conexión de Notion.
+                    Todavía no hay proyectos visibles. Comparte la base de datos
+                    con la conexión y vuelve a pulsar Ver proyectos.
                   </p>
                 ) : null}
               </div>
             ) : null}
           </article>
 
-          <div className="grid gap-4">
-            <article className="rounded-xl border border-stone-200 bg-white p-5">
-              <h2 className="text-lg font-semibold text-stone-900">
-                Google Calendar
-              </h2>
-              <p className="mt-1 text-sm text-stone-600">
-                La vinculación de esta cuenta se añadirá en el mismo apartado.
-              </p>
-              <button
-                type="button"
-                disabled
-                className="mt-4 inline-flex h-11 items-center justify-center rounded-lg border border-stone-200 px-4 text-sm font-medium text-stone-400"
-              >
-                Próximamente
-              </button>
-            </article>
-            <article className="rounded-xl border border-stone-200 bg-white p-5">
-              <h2 className="text-lg font-semibold text-stone-900">Jira</h2>
-              <p className="mt-1 text-sm text-stone-600">
-                La vinculación de esta cuenta se añadirá en el mismo apartado.
-              </p>
-              <button
-                type="button"
-                disabled
-                className="mt-4 inline-flex h-11 items-center justify-center rounded-lg border border-stone-200 px-4 text-sm font-medium text-stone-400"
-              >
-                Próximamente
-              </button>
-            </article>
-          </div>
+          <GoogleCalendarAccountCard
+            status={status}
+            initialCalendars={initialCalendars}
+            onStatusChange={setStatus}
+            onMessage={setMessage}
+            onError={setError}
+          />
+
+          <JiraAccountCard
+            status={status}
+            initialSpaces={initialSpaces}
+            onStatusChange={setStatus}
+            onMessage={setMessage}
+            onError={setError}
+          />
         </section>
       </main>
     </div>

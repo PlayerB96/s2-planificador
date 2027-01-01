@@ -10,7 +10,7 @@ export async function GET(request: Request) {
 
   if (!credentials) {
     return NextResponse.redirect(
-      new URL("/cuentas?notion=falta-configuracion", origin),
+      new URL("/cuentas?notion=token-interno", origin),
     );
   }
 

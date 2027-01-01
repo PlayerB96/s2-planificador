@@ -17,11 +17,11 @@ export function PendingItem({ item, selected, onSelect }: PendingItemProps) {
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className={`w-full rounded-xl border px-4 py-3 text-left transition ${
+      className={`activity-card flex h-full w-full flex-col rounded-xl border px-4 py-3 text-left ${
         item.urgent
           ? "border-rose-300 bg-rose-50"
           : "border-stone-200 bg-white"
-      } ${selected ? "ring-2 ring-stone-900" : "hover:border-stone-400"}`}
+      } ${selected ? "ring-2 ring-stone-900" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -43,7 +43,9 @@ export function PendingItem({ item, selected, onSelect }: PendingItemProps) {
         <span className="rounded-full bg-stone-100 px-2 py-1">
           {priorityLabel(item.priority)}
         </span>
-        <span className="rounded-full bg-stone-100 px-2 py-1">{item.originalId}</span>
+        <span className="max-w-full truncate rounded-full bg-stone-100 px-2 py-1">
+          {item.originalId}
+        </span>
       </div>
     </button>
   );
