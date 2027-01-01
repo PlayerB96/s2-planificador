@@ -1,6 +1,11 @@
 import { readConnections } from "@/lib/connections/store";
 import { notionRequest } from "@/lib/notion/client";
-import { collectFilterProperties, mapNotionPageToNote } from "@/lib/notion/map";
+import {
+  collectFilterProperties,
+  findNotionDatePropertyName,
+  mapNotionPageToNote,
+} from "@/lib/notion/map";
+import { getTodayIso } from "@/lib/pending";
 import type { NoteItem } from "@/types/pending";
 
 type DataSourceResponse = {
@@ -26,12 +31,17 @@ export async function getNotionActivities(): Promise<NoteItem[]> {
   const dataSource = await notionRequest<DataSourceResponse>(
     `/data_sources/${source.id}`,
   );
-  const propertyNames = collectFilterProperties(dataSource.properties ?? {});
+  const properties = dataSource.properties ?? {};
+  const datePropertyName = findNotionDatePropertyName(properties);
+  if (!datePropertyName) return [];
+
+  const propertyNames = collectFilterProperties(properties);
   const query = new URLSearchParams();
   for (const name of propertyNames) {
     query.append("filter_properties", name);
   }
 
+  const today = getTodayIso();
   const items: NoteItem[] = [];
   let cursor: string | undefined;
 
@@ -39,6 +49,10 @@ export async function getNotionActivities(): Promise<NoteItem[]> {
     const body: Record<string, unknown> = {
       page_size: 100,
       result_type: "page",
+      filter: {
+        property: datePropertyName,
+        date: { equals: today },
+      },
     };
     if (cursor) body.start_cursor = cursor;
 
@@ -54,7 +68,7 @@ export async function getNotionActivities(): Promise<NoteItem[]> {
     for (const result of response.results ?? []) {
       if (result.object && result.object !== "page") continue;
       const mapped = mapNotionPageToNote(result, source.name);
-      if (mapped) items.push(mapped);
+      if (mapped?.date === today) items.push(mapped);
     }
 
     if (!response.has_more || !response.next_cursor) break;

@@ -18,6 +18,9 @@ type EventsResponse = {
       self?: boolean;
       responseStatus?: string;
     }>;
+    extendedProperties?: {
+      private?: Record<string, string>;
+    };
   }>;
   nextPageToken?: string;
 };

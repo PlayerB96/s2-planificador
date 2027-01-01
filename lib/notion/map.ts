@@ -17,25 +17,33 @@ type NotionPage = {
   properties?: Record<string, NotionProperty>;
 };
 
-const COMPLETED_STATUS = /^(hecho|done|completad[oa]|cerrad[oa]|archivado)$/i;
+export const COMPLETED_STATUS = /^(hecho|done|completad[oa]|cerrad[oa]|archivado)$/i;
+
+export function findNotionPropertyEntry(
+  properties: Record<string, NotionProperty>,
+  names: string[],
+  types: string[],
+): [string, NotionProperty] | null {
+  for (const name of names) {
+    const match = Object.entries(properties).find(
+      ([key]) => key.toLowerCase() === name.toLowerCase(),
+    );
+    if (match) return match;
+  }
+
+  for (const entry of Object.entries(properties)) {
+    if (entry[1].type && types.includes(entry[1].type)) return entry;
+  }
+
+  return null;
+}
 
 function findProperty(
   properties: Record<string, NotionProperty>,
   names: string[],
   types: string[],
 ): NotionProperty | null {
-  for (const name of names) {
-    const match = Object.entries(properties).find(
-      ([key]) => key.toLowerCase() === name.toLowerCase(),
-    );
-    if (match) return match[1];
-  }
-
-  for (const property of Object.values(properties)) {
-    if (property.type && types.includes(property.type)) return property;
-  }
-
-  return null;
+  return findNotionPropertyEntry(properties, names, types)?.[1] ?? null;
 }
 
 function optionName(property: NotionProperty | null): string | null {
@@ -130,4 +138,21 @@ export function collectFilterProperties(
   properties: Record<string, { type?: string }>,
 ): string[] {
   return Object.keys(properties);
+}
+
+export function findNotionDatePropertyName(
+  properties: Record<string, { type?: string }>,
+): string | null {
+  const names = ["Fecha", "Date", "Due", "Vencimiento"];
+  for (const name of names) {
+    const match = Object.keys(properties).find(
+      (key) => key.toLowerCase() === name.toLowerCase(),
+    );
+    if (match && properties[match]?.type === "date") return match;
+  }
+
+  return (
+    Object.entries(properties).find(([, property]) => property.type === "date")?.[0] ??
+    null
+  );
 }

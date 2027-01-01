@@ -36,6 +36,7 @@ yarn-error.log*
 
 # local account tokens and selected Notion source
 /data/connections.json
+/data/completed.json
 
 # vercel
 .vercel

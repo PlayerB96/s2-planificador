@@ -1,19 +1,29 @@
 import type {
-  FilterId,
+  InboxFilters,
   PendingItem,
   PendingSource,
   PendingSummary,
   PendingType,
   Priority,
+  SourceFilterId,
+  ViewFilterId,
 } from "@/types/pending";
 
-export const FILTERS: { id: FilterId; label: string }[] = [
+export const VIEW_FILTERS: { id: ViewFilterId; label: string }[] = [
   { id: "todo", label: "Todo" },
   { id: "hoy", label: "Hoy" },
   { id: "urgente", label: "Urgente" },
-  { id: "reuniones", label: "Reuniones" },
-  { id: "jira", label: "Jira" },
-  { id: "notion", label: "Notion" },
+];
+
+export const SOURCE_FILTERS: {
+  id: SourceFilterId;
+  label: string;
+  source: PendingSource | null;
+}[] = [
+  { id: "todas", label: "Todas", source: null },
+  { id: "reuniones", label: "Google Calendar", source: "calendar" },
+  { id: "jira", label: "Jira", source: "jira" },
+  { id: "notion", label: "Notion", source: "notion" },
 ];
 
 const TYPE_LABELS: Record<PendingType, string> = {
@@ -23,7 +33,7 @@ const TYPE_LABELS: Record<PendingType, string> = {
 };
 
 const SOURCE_LABELS: Record<PendingSource, string> = {
-  calendar: "Calendar",
+  calendar: "Google Calendar",
   jira: "Jira",
   notion: "Notion",
 };
@@ -140,26 +150,46 @@ export function formatFullWhen(item: PendingItem): string {
   return item.time ?? "Sin fecha";
 }
 
-export function filterItems(
-  items: PendingItem[],
-  filter: FilterId,
-  today = getTodayIso(),
-): PendingItem[] {
-  switch (filter) {
+function matchesView(
+  item: PendingItem,
+  view: ViewFilterId,
+  today: string,
+): boolean {
+  switch (view) {
     case "hoy":
-      return items.filter((item) => item.date === today);
+      return item.date === today;
     case "urgente":
-      return items.filter((item) => item.urgent);
-    case "reuniones":
-      return items.filter((item) => item.type === "reunion");
-    case "jira":
-      return items.filter((item) => item.source === "jira");
-    case "notion":
-      return items.filter((item) => item.source === "notion");
+      return item.urgent;
     case "todo":
     default:
-      return items;
+      return true;
   }
+}
+
+function matchesSource(item: PendingItem, source: SourceFilterId): boolean {
+  switch (source) {
+    case "reuniones":
+      return item.source === "calendar";
+    case "jira":
+      return item.source === "jira";
+    case "notion":
+      return item.source === "notion";
+    case "todas":
+    default:
+      return true;
+  }
+}
+
+export function filterItems(
+  items: PendingItem[],
+  filters: InboxFilters,
+  today = getTodayIso(),
+): PendingItem[] {
+  return items.filter(
+    (item) =>
+      matchesView(item, filters.view, today) &&
+      matchesSource(item, filters.source),
+  );
 }
 
 function compareNullableDate(a: string | null, b: string | null): number {
@@ -192,10 +222,10 @@ export function sortItems(items: PendingItem[]): PendingItem[] {
 
 export function filterAndSort(
   items: PendingItem[],
-  filter: FilterId,
+  filters: InboxFilters,
   today = getTodayIso(),
 ): PendingItem[] {
-  return sortItems(filterItems(items, filter, today));
+  return sortItems(filterItems(items, filters, today));
 }
 
 export function countByType(items: PendingItem[]): PendingSummary {

@@ -336,7 +336,6 @@ export function GoogleCalendarAccountCard({
               Todavía no hay un calendario seleccionado.
             </p>
           )}
-
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

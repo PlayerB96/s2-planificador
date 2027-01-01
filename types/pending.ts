@@ -4,13 +4,14 @@ export type PendingSource = "calendar" | "jira" | "notion";
 
 export type Priority = "urgente" | "alta" | "media" | "baja";
 
-export type FilterId =
-  | "todo"
-  | "hoy"
-  | "urgente"
-  | "reuniones"
-  | "jira"
-  | "notion";
+export type ViewFilterId = "todo" | "hoy" | "urgente";
+
+export type SourceFilterId = "todas" | "reuniones" | "jira" | "notion";
+
+export type InboxFilters = {
+  view: ViewFilterId;
+  source: SourceFilterId;
+};
 
 interface PendingBase {
   id: string;

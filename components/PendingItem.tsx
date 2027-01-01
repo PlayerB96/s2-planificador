@@ -1,3 +1,4 @@
+import { SourceIcon } from "@/components/SourceIcon";
 import {
   formatWhen,
   priorityLabel,
@@ -37,7 +38,8 @@ export function PendingItem({ item, selected, onSelect }: PendingItemProps) {
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2 text-xs text-stone-600">
-        <span className="rounded-full bg-stone-100 px-2 py-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2 py-1">
+          <SourceIcon source={item.source} size={14} />
           {sourceLabel(item.source)}
         </span>
         <span className="rounded-full bg-stone-100 px-2 py-1">

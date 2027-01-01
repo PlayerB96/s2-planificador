@@ -66,6 +66,7 @@ export async function googleRequest<T>(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
         ...init.headers,
       },
       signal: AbortSignal.timeout(15_000),

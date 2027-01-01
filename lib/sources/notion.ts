@@ -1,4 +1,5 @@
 import { getMockNotionItems } from "@/data/mock";
+import { getTodayIso } from "@/lib/pending";
 import type { NoteItem } from "@/types/pending";
 
 /**
@@ -7,5 +8,6 @@ import type { NoteItem } from "@/types/pending";
  * vinculada y un proyecto seleccionado.
  */
 export function getNotionItems(): NoteItem[] {
-  return getMockNotionItems();
+  const today = getTodayIso();
+  return getMockNotionItems().filter((item) => item.date === today);
 }

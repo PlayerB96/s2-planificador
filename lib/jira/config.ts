@@ -4,7 +4,8 @@ import type { JiraAppCredentials } from "@/types/connections";
 export const JIRA_OAUTH_STATE_COOKIE = "jira_oauth_state";
 export const DEFAULT_JIRA_REDIRECT_URI =
   "http://localhost:3000/api/auth/jira/callback";
-export const JIRA_OAUTH_SCOPES = "read:jira-work read:jira-user offline_access";
+export const JIRA_OAUTH_SCOPES =
+  "read:jira-work write:jira-work read:jira-user offline_access";
 
 function readEnv(name: string): string | null {
   const value = process.env[name];

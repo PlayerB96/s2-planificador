@@ -362,8 +362,8 @@ export function JiraAccountCard({
             <form className="mt-4 grid gap-3" onSubmit={handleSaveOauth}>
               <p className="text-sm text-stone-700">
                 Usa el Client ID y el Client Secret de tu integración OAuth
-                2.0. En permisos añade Jira API con lectura de trabajo y de
-                usuario. Redirect URI:
+                2.0. En permisos añade Jira API con lectura y escritura de
+                trabajo, y lectura de usuario. Redirect URI:
               </p>
               <code className="break-all rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">
                 {status.jira.redirectUri}

@@ -1,6 +1,7 @@
 import { readConnections } from "@/lib/connections/store";
 import { jiraRequest } from "@/lib/jira/client";
 import { mapJiraIssueToTicket } from "@/lib/jira/map";
+import { getTodayIso } from "@/lib/pending";
 import type { TicketItem } from "@/types/pending";
 
 type SearchResponse = {
@@ -27,12 +28,13 @@ export async function getJiraActivities(): Promise<TicketItem[]> {
   const source = store.jira?.selectedSource;
   if (!store.jira || !source) return [];
 
+  const today = getTodayIso();
   const items: TicketItem[] = [];
   let nextPageToken: string | undefined;
 
   for (let page = 0; page < 5; page += 1) {
     const body: Record<string, unknown> = {
-      jql: `project = ${source.id} AND assignee = currentUser() AND statusCategory != Done ORDER BY duedate ASC, updated DESC`,
+      jql: `project = ${source.id} AND assignee = currentUser() AND statusCategory != Done AND sprint in openSprints() AND duedate = "${today}" ORDER BY duedate ASC, updated DESC`,
       fields: ["summary", "description", "status", "priority", "duedate"],
       maxResults: 50,
     };
@@ -45,7 +47,7 @@ export async function getJiraActivities(): Promise<TicketItem[]> {
 
     for (const issue of response.issues ?? []) {
       const mapped = mapJiraIssueToTicket(issue, store.jira.siteUrl);
-      if (mapped) items.push(mapped);
+      if (mapped?.dueDate === today) items.push(mapped);
     }
 
     if (response.isLast !== false || !response.nextPageToken) break;

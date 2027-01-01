@@ -20,7 +20,12 @@ type GoogleEvent = {
     self?: boolean;
     responseStatus?: string;
   }>;
+  extendedProperties?: {
+    private?: Record<string, string>;
+  };
 };
+
+export const GOOGLE_COMPLETED_PROPERTY = "plannerCompleted";
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -70,6 +75,9 @@ export function mapGoogleEventToMeeting(
   event: GoogleEvent,
 ): MeetingItem | null {
   if (!event.id || event.status === "cancelled") return null;
+  if (event.extendedProperties?.private?.[GOOGLE_COMPLETED_PROPERTY] === "true") {
+    return null;
+  }
 
   const { date, time } = splitStart(event.start);
   const attendees = (event.attendees ?? [])
